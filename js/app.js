@@ -1,3 +1,4 @@
+import { CanvasRenderer } from './canvas.js';
 import { WarpField } from './warp.js';
 import { SkinLayer } from './skin.js';
 import { Renderer } from './renderer.js';
@@ -640,7 +641,7 @@ addEventListener('beforeunload', (e) => { if (history?.done.length) e.preventDef
 // ---- start ------------------------------------------------------------------
 
 try {
-  renderer = new Renderer(canvas);
+  renderer = canvas.getContext('webgl2', { antialias: false, alpha: true }) ? new Renderer(canvas) : new CanvasRenderer(canvas);
   // iPhones can drop the graphics memory of a page in the background.
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
   canvas.addEventListener('webglcontextrestored', async () => {
