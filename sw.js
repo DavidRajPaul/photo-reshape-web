@@ -1,7 +1,7 @@
 // Keeps a copy of the app so it opens without internet. Always tries the network
 // first, so a new version shows up on the next visit. Photos are never stored here.
-const CACHE = 'reshape-studio-v5';
-const FILES = ['./', 'style.css?v=5', 'js/app.js?v=5', 'js/canvas.js', 'js/warp.js', 'js/skin.js', 'js/jpeg.js', 'js/renderer.js', 'portrait.jpg', 'sample.jpg', 'icons/icon-512.png', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
+const CACHE = 'reshape-studio-v6';
+const FILES = ['./', 'style.css?v=6', 'js/app.js?v=6', 'js/canvas.js', 'js/warp.js', 'js/skin.js', 'js/jpeg.js', 'js/renderer.js', 'portrait.jpg', 'sample.jpg', 'icons/icon-512.png', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();

@@ -1,4 +1,4 @@
-import { CanvasRenderer } from './canvas.js';
+import { CanvasRenderer, applyGlow } from './canvas.js';
 import { WarpField } from './warp.js';
 import { SkinLayer } from './skin.js';
 import { Renderer } from './renderer.js';
@@ -10,7 +10,7 @@ const canvas = $('view');
 const ring = $('ring');
 
 const HINTS = {
-  move: 'Drag to push an area. Pinch to zoom in first.',
+  move: matchMedia('(pointer: coarse)').matches ? 'Drag to push an area. Pinch to zoom in first.' : 'Drag to push an area. Scroll to zoom in first.',
   enlarge: 'Hold or rub to make an area bigger.',
   shrink: 'Hold or rub to make an area smaller.',
   smooth: 'Rub over skin to smooth it.',
@@ -40,6 +40,8 @@ const toPhoto = (x, y) => [(x - view.x) / view.scale, (y - view.y) / view.scale]
 
 let toastTimer;
 function toast(text, ms = 2600) {
+  // An open dialog covers the whole page, so the message has to sit inside it.
+  (document.querySelector('dialog[open]') ?? document.body).append($('toast'));
   $('toast').textContent = text;
   $('toast').classList.add('on');
   clearTimeout(toastTimer);
@@ -62,6 +64,7 @@ function refreshButtons() {
   $('redo').disabled = !history?.undone.length;
   $('compare').disabled = !history?.done.length;
   $('fit').hidden = !field || view.scale < fit * 1.02;
+  $('zoom').textContent = `${(view.scale / fit).toFixed(1)}×`;
 }
 
 // ---- loading a photo --------------------------------------------------------
@@ -97,8 +100,30 @@ async function load(p) {
       k *= 0.7;
     }
     p.k = k;
+    p.thumb = thumbnail(img, w, h);
   } finally {
     URL.revokeObjectURL(url);
+  }
+}
+
+// A small square of the photo for the filter buttons, with a spare row above and
+// below that the filter needs.
+function thumbnail(img, w, h) {
+  const c = document.createElement('canvas');
+  c.width = 112;
+  c.height = 114;
+  const side = Math.min(w, h);
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, (w - side) / 2, (h - side) * 0.3, side, side, 0, 0, 112, 114);
+  return ctx.getImageData(0, 0, 112, 114);
+}
+
+function showThumbnails({ data }) {
+  for (const [id, amount] of [['none', 0], ['preset', 1]]) {
+    const pixels = data.slice();
+    applyGlow(pixels, 112, 112, 0, amount);
+    document.querySelector(`#${id} canvas`).getContext('2d').putImageData(new ImageData(pixels, 112, 114), 0, -1);
   }
 }
 
@@ -126,12 +151,15 @@ async function open(blob, name) {
     skin = new SkinLayer(photo.width, photo.height, (tx, ty) => renderer.readTile(tx, ty));
     history = { done: [], undone: [] };
     showGlow(0);
+    lastGlow = 100;
+    showThumbnails(photo.thumb);
     renderer.setField(field);
     renderer.setSkin(skin);
     document.body.dataset.screen = 'editor';
     layout(true);
     refreshButtons();
-    toast(photo.k < 1 ? `Too large for this device. Working at ${sizeText(photo)}.` : filterMode ? 'Tap Christmas Glow to try the filter.' : HINTS[tool], 3600);
+    if (photo.k < 1) toast(`Too large for this device. Working at ${sizeText(photo)}.`, 5000);
+    else if (!filterMode) hint();
   } catch (error) {
     console.error(error);
     toast('That photo could not be opened. Try a JPEG or PNG.', 5000);
@@ -427,6 +455,16 @@ function loupe() {
 
 // ---- controls ---------------------------------------------------------------
 
+// Beside the photo there is room for the hint. On a phone it shows briefly over
+// the photo, the first time each tool is picked.
+const hinted = new Set();
+function hint() {
+  $('hint').textContent = HINTS[tool];
+  if (hinted.has(tool) || $('hint').offsetParent) return;
+  hinted.add(tool);
+  toast(HINTS[tool], 3200);
+}
+
 // Skin tools remember their own size and strength, apart from the shape tools.
 const settings = { shape: ['42', '55'], smooth: ['36', '70'], blemish: ['16', '100'] };
 const group = (t) => (t in settings ? t : 'shape');
@@ -438,7 +476,7 @@ function setTool(next) {
   [$('size').value, $('strength').value] = settings[group(tool)];
   for (const id of ['size', 'strength']) paintSlider($(id));
   for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === tool);
-  toast(HINTS[tool]);
+  hint();
 }
 for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('click', () => setTool(b.dataset.tool));
 
@@ -462,6 +500,7 @@ for (const id of ['size', 'strength']) {
 
 let filterMode = false;
 let applied = 0;
+let lastGlow = 100; // what tapping the filter brings back
 function mode(filters) {
   endGesture();
   filterMode = filters;
@@ -476,6 +515,8 @@ $('brushTab').onclick = () => mode(false);
 $('filterTab').onclick = () => mode(true);
 function showGlow(value) {
   applied = value;
+  if (value) lastGlow = value;
+  $('glow').disabled = !value;
   renderer.glow = value / 100;
   $('glow').value = value;
   paintSlider($('glow'));
@@ -503,7 +544,7 @@ $('glow').oninput = e => {
 };
 $('glow').onchange = e => commitGlow(Number(e.target.value));
 $('none').onclick = () => commitGlow(0);
-$('preset').onclick = () => commitGlow(100);
+$('preset').onclick = () => commitGlow(applied || lastGlow);
 
 function step(kind) {
   if (!field || stroke) return;
@@ -611,13 +652,14 @@ $('save').addEventListener('click', async () => {
     if (saved) URL.revokeObjectURL(saved.url);
     saved = { file: new File([blob], name, { type: blob.type }), url: URL.createObjectURL(blob) };
     $('result').src = saved.url;
-    $('savedsize').textContent = photo.k < 1 ? `${sizeText(photo)} pixels. Your original was too large for this device to keep in full.` : `${sizeText(photo)} pixels, the same as your original.`;
+    $('savedinfo').textContent = `${blob.type === 'image/png' ? 'PNG' : 'JPEG'} · ${sizeText(photo)} · ${(blob.size / 1e6).toFixed(1)} MB`;
+    $('savedsize').textContent = photo.k < 1 ? 'Your original was too large for this device to keep in full size.' : 'Same size as your original';
     $('download').href = saved.url;
     $('download').download = name;
     const share = matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [saved.file] });
     $('share').hidden = !share;
     $('sharehelp').hidden = !share;
-    $('download').className = share ? 'quiet' : 'main';
+    $('download').className = share ? 'secondary' : 'primary';
     $('sheet').showModal();
   } catch (error) {
     console.error(error);
@@ -637,6 +679,24 @@ $('share').addEventListener('click', async () => {
 $('back').addEventListener('click', () => $('sheet').close());
 
 addEventListener('beforeunload', (e) => { if (history?.done.length) e.preventDefault(); });
+
+// ---- start screen -----------------------------------------------------------
+// The sample portrait with and without the filter, with a line to drag across.
+
+$('split').addEventListener('input', (e) => $('cover').style.setProperty('--split', `${e.target.value}%`));
+$('before').decode().then(() => {
+  const img = $('before');
+  const c = $('after');
+  const w = c.width = img.naturalWidth;
+  const h = c.height = img.naturalHeight;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 1, w, h - 2);
+  const pixels = ctx.getImageData(0, 0, w, h);
+  applyGlow(pixels.data, w, h - 2, 0, 1);
+  ctx.putImageData(pixels, 0, 0);
+  for (const id of ['after', 'divider', 'split']) $(id).hidden = false;
+  $('cover').classList.add('ready');
+}).catch(() => {}); // without it the plain portrait stays
 
 // ---- start ------------------------------------------------------------------
 

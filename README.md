@@ -1,4 +1,4 @@
-# Reshape — Portrait Studio
+# Reshape
 
 [Open the free browser-based editor](https://davidrajpaul.github.io/photo-reshape-web/)
 
@@ -8,7 +8,7 @@ Reshape is an on-device photo editor for subtle retouching and photographic colo
 
 1. Open a photo, or use the sample portrait or practice drawing.
 2. Choose **Retouch** for Move, Enlarge, Shrink, Smooth, Blemish or Restore. Adjust Size and Strength, and pinch to zoom.
-3. Choose **Filters → Christmas Glow**, then adjust Intensity from 0–100%. Choose None to remove the grade while keeping brush edits.
+3. Choose **Filters → Christmas Glow**, then adjust Intensity from 0–100%. Choose None to remove the filter while keeping brush edits. Tapping Christmas Glow again brings back your last intensity.
 4. Hold Compare to view the original. Use Undo or Redo to revisit changes.
 5. Select Save and download the result or, on supported phones, use the share sheet.
 
