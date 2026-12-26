@@ -1,8 +1,9 @@
-import { CanvasRenderer, applyGlow } from './canvas.js';
-import { WarpField } from './warp.js';
-import { SkinLayer } from './skin.js';
-import { Renderer } from './renderer.js';
-import { JpegWriter, readHeaders } from './jpeg.js';
+import { CanvasRenderer } from './canvas.js?v=7';
+import { FILTERS, applyFilter } from './filters.js?v=7';
+import { WarpField } from './warp.js?v=7';
+import { SkinLayer } from './skin.js?v=7';
+import { Renderer } from './renderer.js?v=7';
+import { JpegWriter, readHeaders } from './jpeg.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -120,11 +121,12 @@ function thumbnail(img, w, h) {
 }
 
 function showThumbnails({ data }) {
-  for (const [id, amount] of [['none', 0], ['preset', 1]]) {
+  for (const button of looks()) {
     const pixels = data.slice();
-    applyGlow(pixels, 112, 112, 0, amount);
-    document.querySelector(`#${id} canvas`).getContext('2d').putImageData(new ImageData(pixels, 112, 114), 0, -1);
+    applyFilter(pixels, 112, 112, 0, filterOf(button.dataset.filter), 1);
+    button.firstChild.getContext('2d').putImageData(new ImageData(pixels, 112, 114), 0, -1);
   }
+  $('looks').scrollLeft = 0;
 }
 
 const sizeText = (p) => `${p.width} × ${p.height}`;
@@ -150,8 +152,8 @@ async function open(blob, name) {
     field = new WarpField(photo.width, photo.height);
     skin = new SkinLayer(photo.width, photo.height, (tx, ty) => renderer.readTile(tx, ty));
     history = { done: [], undone: [] };
-    showGlow(0);
-    lastGlow = 100;
+    showFilter(NO_FILTER);
+    remembered.clear();
     showThumbnails(photo.thumb);
     renderer.setField(field);
     renderer.setSkin(skin);
@@ -499,8 +501,25 @@ for (const id of ['size', 'strength']) {
 }
 
 let filterMode = false;
-let applied = 0;
-let lastGlow = 100; // what tapping the filter brings back
+const NO_FILTER = { id: '', value: 0 };
+let applied = NO_FILTER; // the filter in use and its intensity in percent
+const remembered = new Map(); // last intensity of each filter, for when it is tapped again
+const filterOf = (id) => FILTERS.find((f) => f.id === id) ?? null;
+const looks = () => $('looks').children;
+
+for (const { id, name } of [{ id: '', name: 'None' }, ...FILTERS]) {
+  const button = document.createElement('button');
+  const picture = document.createElement('canvas');
+  picture.width = picture.height = 112;
+  button.append(picture, name);
+  button.dataset.filter = id;
+  button.setAttribute('aria-pressed', !id);
+  button.onclick = () => {
+    commitFilter(id ? { id, value: (applied.id === id && applied.value) || remembered.get(id) || 100 } : NO_FILTER);
+    button.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  };
+  $('looks').append(button);
+}
 function mode(filters) {
   endGesture();
   filterMode = filters;
@@ -513,38 +532,37 @@ function mode(filters) {
 }
 $('brushTab').onclick = () => mode(false);
 $('filterTab').onclick = () => mode(true);
-function showGlow(value) {
-  applied = value;
-  if (value) lastGlow = value;
-  $('glow').disabled = !value;
-  renderer.glow = value / 100;
-  $('glow').value = value;
-  paintSlider($('glow'));
-  $('preset').setAttribute('aria-pressed', value > 0);
-  $('none').setAttribute('aria-pressed', value === 0);
-  $('filterTab').classList.toggle('active', value > 0);
+function showFilter(next) {
+  applied = next;
+  const { id, value } = next;
+  if (value) remembered.set(id, value);
+  renderer.filter = filterOf(id);
+  renderer.strength = value / 100;
+  $('intensity').disabled = !id;
+  $('intensity').value = value;
+  paintSlider($('intensity'));
+  for (const button of looks()) button.setAttribute('aria-pressed', button.dataset.filter === id);
+  $('filterTab').classList.toggle('active', !!id);
   redraw();
   return true;
 }
-function commitGlow(value) {
+function commitFilter(next) {
   const prior = applied;
-  if (value !== prior) {
-    history.done.push([{ undo: () => showGlow(prior), redo: () => showGlow(value) }]);
+  if (next.id !== prior.id || next.value !== prior.value) {
+    history.done.push([{ undo: () => showFilter(prior), redo: () => showFilter(next) }]);
     history.undone = [];
     field.redoStack = [];
     skin.redoStack = [];
   }
-  showGlow(value);
+  showFilter(next);
   refreshButtons();
 }
-$('glow').oninput = e => {
-  renderer.glow = Number(e.target.value) / 100;
+$('intensity').oninput = (e) => {
+  renderer.strength = Number(e.target.value) / 100;
   paintSlider(e.target);
   redraw();
 };
-$('glow').onchange = e => commitGlow(Number(e.target.value));
-$('none').onclick = () => commitGlow(0);
-$('preset').onclick = () => commitGlow(applied || lastGlow);
+$('intensity').onchange = (e) => commitFilter({ id: applied.id, value: Number(e.target.value) });
 
 function step(kind) {
   if (!field || stroke) return;
@@ -692,7 +710,7 @@ $('before').decode().then(() => {
   const ctx = c.getContext('2d');
   ctx.drawImage(img, 0, 1, w, h - 2);
   const pixels = ctx.getImageData(0, 0, w, h);
-  applyGlow(pixels.data, w, h - 2, 0, 1);
+  applyFilter(pixels.data, w, h - 2, 0, filterOf('glow'), 1);
   ctx.putImageData(pixels, 0, 0);
   for (const id of ['after', 'divider', 'split']) $(id).hidden = false;
   $('cover').classList.add('ready');

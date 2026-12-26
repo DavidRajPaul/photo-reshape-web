@@ -68,7 +68,7 @@ header .brand { display: none; }
 .icon { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; }
 .icon.held { background: var(--raised); color: var(--accent); }
 /* Looks slim, but keeps a full-size touch area. */
-#save { position: relative; margin: 0 4px 0 8px; padding: 0 16px; border-radius: 9px; background: var(--text); color: #111; font-weight: 600; line-height: 34px; }
+#save { flex: none; position: relative; margin: 0 4px 0 8px; padding: 0 16px; border-radius: 9px; background: var(--text); color: #111; font-weight: 600; line-height: 34px; }
 #save::after { content: ""; position: absolute; inset: -6px; }
 
 #stage { position: relative; overflow: hidden; background: var(--stage); }
@@ -106,8 +106,9 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
 .tools i { width: 46px; height: 34px; display: grid; place-items: center; border-radius: 9px; }
 .tools [aria-pressed=true] { color: var(--text); font-weight: 600; }
 .tools [aria-pressed=true] i { background: var(--raised); color: var(--accent); }
-.looks { display: flex; gap: 14px; padding: 0 4px; }
-.looks button { white-space: nowrap; min-width: 50px; }
+.looks { display: flex; gap: 10px; margin: 0 -12px; padding: 0 16px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.looks::-webkit-scrollbar { display: none; }
+.looks button { flex: none; white-space: nowrap; min-width: 58px; }
 .looks canvas { width: 42px; height: 42px; border-radius: 8px; }
 .looks [aria-pressed=true] { color: var(--text); font-weight: 600; }
 .looks [aria-pressed=true] canvas { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
@@ -161,6 +162,8 @@ button:active:not(:disabled) { opacity: .7; }
   .intro p { margin: 8px 0 20px; font-size: 15px; }
 }
 
+@media (max-width: 345px) { header { grid-template-columns: 1fr auto auto; } }
+
 /* Tools beside the photo: computers, and phones held sideways */
 @media (min-width: 900px), (orientation: landscape) {
   #editor { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 300px; }
@@ -173,7 +176,8 @@ button:active:not(:disabled) { opacity: .7; }
   .panel { display: flex; flex-direction: column-reverse; }
   .tools { height: auto; grid-template-columns: repeat(3, 1fr); row-gap: 2px; padding-top: 10px; }
   .tools button { height: 64px; }
-  .looks { height: 96px; }
+  .looks { height: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 4px; margin: 0; padding: 14px 0 10px; overflow: visible; }
+  .looks button { white-space: normal; align-content: start; }
   .sliders { flex-direction: column; gap: 4px; }
 }
 @media (min-width: 900px) and (min-height: 560px) {
@@ -187,9 +191,9 @@ button:active:not(:disabled) { opacity: .7; }
   .tools { padding-top: 18px; row-gap: 10px; }
   .tools button { height: 72px; font-size: 13px; gap: 6px; }
   .tools i { width: 56px; height: 40px; }
-  .looks { height: auto; padding-top: 22px; gap: 18px; }
+  .looks { padding-top: 22px; gap: 18px 8px; }
   .looks button { font-size: 13px; gap: 9px; }
-  .looks canvas { width: 84px; height: 84px; }
+  .looks canvas { width: 76px; height: 76px; }
   .sliders { gap: 10px; }
 }
 @media (min-width: 600px) {
@@ -200,5 +204,6 @@ button:active:not(:disabled) { opacity: .7; }
   .intro { padding: 16px max(20px, env(safe-area-inset-right)) 12px 24px; }
   .intro p { margin: 8px 0 14px; font-size: 14px; }
   dialog img { max-height: 30vh; }
+  #filters { flex-direction: column; } /* intensity stays in sight above the filters */
 }
 @media (prefers-reduced-motion: reduce) { #busy i { animation-duration: 3s; } #toast { transition: none; } }

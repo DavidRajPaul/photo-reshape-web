@@ -8,7 +8,7 @@ Reshape is an on-device photo editor for subtle retouching and photographic colo
 
 1. Open a photo, or use the sample portrait or practice drawing.
 2. Choose **Retouch** for Move, Enlarge, Shrink, Smooth, Blemish or Restore. Adjust Size and Strength, and pinch to zoom.
-3. Choose **Filters → Christmas Glow**, then adjust Intensity from 0–100%. Choose None to remove the filter while keeping brush edits. Tapping Christmas Glow again brings back your last intensity.
+3. Open **Filters** and pick one of seven looks: Christmas Glow, Golden Hour, Soft Portrait, Fresh, Faded Film, Cinema or Mono. Adjust Intensity from 0–100%. Choose None to remove the filter while keeping brush edits. Each filter remembers its last intensity.
 4. Hold Compare to view the original. Use Undo or Redo to revisit changes.
 5. Select Save and download the result or, on supported phones, use the share sheet.
 
@@ -20,4 +20,4 @@ On supported phones, the web app can be added to the Home Screen and used offlin
 
 This repository contains only the static web app and its demo assets. GitHub Pages serves the root of the `main` branch. The private development repository maintains the full documentation, tests and development history. Runtime releases are synchronized from that source after verification.
 
-Current web features include the original six retouch brushes, an adjustable Christmas Glow preset, a responsive interface, image comparison and undo/redo, and a Canvas software fallback.
+Current web features include the original six retouch brushes, seven adjustable filters, a responsive interface, image comparison and undo/redo, and a Canvas software fallback.

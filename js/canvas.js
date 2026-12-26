@@ -1,36 +1,8 @@
 // Software path for browsers without WebGL 2. Keep straight alpha until export.
-import { TILE } from './skin.js';
+import { TILE } from './skin.js?v=7';
+import { applyFilter } from './filters.js?v=7';
 
 const clamp = (n, max) => Math.max(0, Math.min(n, max));
-const table = (fn) => Float32Array.from({length:256}, (_, i) => fn(i / 255));
-const red = table(x => clamp((x-.01)/1.02,1)**(1/1.03));
-const green = table(x => (x/1.03)**(1/1.045));
-const blue = table(x => clamp((x-.02)/1.08,1)**(1/.985));
-const sigmoid = x => 1 / (1 + Math.exp(2.2*(.47-x)));
-const curve = table(x => 255*(sigmoid(x)-sigmoid(0))/(sigmoid(1)-sigmoid(0)));
-
-export function applyGlow(data, width, height, offsetY, amount, stride=width) {
-  // The caller supplies one extra row above and below for sharpening.
-  if (!amount) return;
-  const source = data.slice();
-  for (let y=1; y<data.length/(4*stride)-1; y++) {
-    const dy = (offsetY+y-1)/height-.46;
-    for (let x=0; x<width; x++) {
-      const i = (y*stride+x)*4;
-      const r=red[data[i]], g=green[data[i+1]], b=blue[data[i+2]];
-      const light = .055*(Math.max(r,g,b)+Math.min(r,g,b));
-      const vignette = 1-.23*(2*((x/width-.53)**2+dy*dy))**1.5;
-      for (let c=0; c<3; c++) {
-        const j=i+c;
-        const v=c===0?r:c===1?g:b;
-        const detail=source[j]-.25*(source[x?j-4:j]+source[x+1<width?j+4:j]+source[j-stride*4]+source[j+stride*4]);
-        const film=curve[Math.round(255*(.89*v+light))]*vignette+(Math.abs(detail)>=5.355 ? .53*detail:0);
-        data[j]+=amount*(clamp(film,255)-data[j]);
-      }
-    }
-  }
-}
-
 export class CanvasRenderer {
   maxTexture = 8192;
   wide = false;
@@ -105,7 +77,7 @@ export class CanvasRenderer {
         }
       }
     }
-    if(!this.original) applyGlow(data,w,h,start,this.glow);
+    if(!this.original) applyFilter(data,w,h,start,this.filter,this.strength);
     return data.subarray(w*4,(rows+1)*w*4);
   }
   render(view,dpr,original,loupe) {

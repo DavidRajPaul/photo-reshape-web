@@ -1,6 +1,7 @@
 // Draws the photo through the warp field with WebGL 2.
 
-import { TILE } from './skin.js';
+import { TILE } from './skin.js?v=7';
+import { curveEnds } from './filters.js?v=7';
 
 const VERTEX = `#version 300 es
 void main() {
@@ -21,36 +22,43 @@ uniform vec2 origin;    // photo position shown at that corner
 uniform float perPixel; // photo pixels per device pixel
 uniform float amount;   // 1 = edited, 0 = original
 uniform float circle;   // radius of a round crop in device pixels, 0 = none
-uniform float glow;
+uniform float strength; // of the filter, 0 = none
+// What these mean is explained in filters.js.
+uniform vec3 black, white, gamma, shadows, highlights;
+uniform float saturation, luma, contrast, middle, fade, vignette, detail;
+uniform vec2 ends;
 out vec4 color;
 
-// Christmas Glow. Work in display RGB, keeping the source texture untouched.
+const vec3 EYE = vec3(.299, .587, .114);
 vec3 grade(vec3 rgb, vec2 position) {
-  vec3 c = pow(clamp((rgb - vec3(.01,0.,.02)) / vec3(1.02,1.03,1.08),0.,1.),
-               1. / vec3(1.03,1.045,.985));
-  float light = .5 * (max(c.r,max(c.g,c.b)) + min(c.r,min(c.g,c.b)));
-  c = mix(vec3(light), c, .89);
-  // Normalized sigmoid, contrast 2.2 around a 47% midpoint.
-  float lo = 1. / (1. + exp(2.2*.47));
-  float hi = 1. / (1. + exp(-2.2*.53));
-  c = (1. / (1. + exp(2.2*(.47-c))) - lo) / (hi-lo);
-  vec2 v = position - vec2(.53,.46);
-  return c * (1. - .23 * pow(2.*dot(v,v), 1.5));
+  vec3 c = pow(clamp((rgb - black) / (white - black), 0., 1.), 1. / gamma);
+  float grey = luma > .5 ? dot(c, EYE) : .5 * (max(c.r, max(c.g, c.b)) + min(c.r, min(c.g, c.b)));
+  c = clamp(mix(vec3(grey), c, saturation), 0., 1.);
+  if (contrast > 0.) c = (1. / (1. + exp(contrast * (middle - c))) - ends.x) / (ends.y - ends.x);
+  float light = dot(c, EYE);
+  c = fade + c * (1. - fade) + shadows * (1. - light) * (1. - light) + highlights * light * light;
+  vec2 v = position - vec2(.53, .46);
+  return c * (1. - vignette * pow(2. * dot(v, v), 1.5));
 }
 void main() {
   vec2 d = vec2(gl_FragCoord.x - corner.x, corner.y - gl_FragCoord.y);
   vec2 p = origin + d * perPixel;
   vec2 shift = texture(field, (p / cell + 0.5) / nodes).rg * amount;
   color = texture(photo, (p + shift) / size, -0.4);
-  if (glow > 0.) {
-    vec2 uv = (p + shift) / size;
-    vec2 t = vec2(1.25,0.) / size;
-    vec2 b = vec2(0.,1.25) / size;
-    vec3 blur = .25 * (texture(photo,uv+t,-.4).rgb + texture(photo,uv-t,-.4).rgb
-                     + texture(photo,uv+b,-.4).rgb + texture(photo,uv-b,-.4).rgb);
-    vec3 detail = color.rgb - blur;
-    vec3 film = grade(color.rgb,p/size) + .53*detail*step(.021,abs(detail));
-    color.rgb = mix(color.rgb,clamp(film,0.,1.),glow);
+  if (strength > 0. && color.a > 0.) {
+    // Pixels are stored multiplied by their opacity; filters need the plain colour.
+    vec3 plain = color.rgb / color.a;
+    vec3 film = grade(plain, p / size);
+    if (detail > 0.) {
+      vec2 uv = (p + shift) / size;
+      vec2 t = vec2(1.25, 0.) / size;
+      vec2 b = vec2(0., 1.25) / size;
+      vec3 blur = .25 * (texture(photo, uv + t, -.4).rgb + texture(photo, uv - t, -.4).rgb
+                       + texture(photo, uv + b, -.4).rgb + texture(photo, uv - b, -.4).rgb);
+      vec3 fine = color.rgb - blur;
+      film += detail * fine * step(.021, abs(fine));
+    }
+    color.rgb = mix(plain, clamp(film, 0., 1.), strength) * color.a;
   }
   if (any(lessThan(p, vec2(0.0))) || any(greaterThan(p, size))) color = vec4(0.0);
   if (circle > 0.0) {
@@ -59,6 +67,8 @@ void main() {
   }
 }`;
 
+const VECTORS = ['black', 'white', 'gamma', 'shadows', 'highlights'];
+const NUMBERS = ['saturation', 'luma', 'contrast', 'middle', 'fade', 'vignette', 'detail'];
 const PIECE = 2048; // largest square handled in one go
 
 export class Renderer {
@@ -89,7 +99,7 @@ export class Renderer {
     }
     gl.useProgram(program);
     this.u = {};
-    for (const name of ['photo', 'field', 'size', 'nodes', 'cell', 'corner', 'origin', 'perPixel', 'amount', 'circle', 'glow']) {
+    for (const name of ['photo', 'field', 'size', 'nodes', 'cell', 'corner', 'origin', 'perPixel', 'amount', 'circle', 'strength', 'ends', ...VECTORS, ...NUMBERS]) {
       this.u[name] = gl.getUniformLocation(program, name);
     }
     gl.uniform1i(this.u.photo, 0);
@@ -224,7 +234,13 @@ export class Renderer {
     gl.uniform2f(u.origin, originX, originY);
     gl.uniform1f(u.perPixel, perPixel);
     gl.uniform1f(u.amount, amount);
-    gl.uniform1f(u.glow, amount * (this.glow || 0));
+    const { filter } = this;
+    gl.uniform1f(u.strength, filter ? amount * this.strength : 0);
+    if (filter) {
+      for (const name of VECTORS) gl.uniform3fv(u[name], filter[name]);
+      for (const name of NUMBERS) gl.uniform1f(u[name], filter[name]);
+      gl.uniform2fv(u.ends, curveEnds(filter));
+    }
     gl.uniform1f(u.circle, circle);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body data-screen="start">
 
@@ -85,13 +85,10 @@
     </section>
     <section id="filters" class="panel" hidden>
       <div class="sliders">
-        <div class="slider"><label for="glow">Intensity</label><output id="glowValue" for="glow"></output><input id="glow" type="range" min="0" max="100" value="0"></div>
+        <div class="slider"><label for="intensity">Intensity</label><output id="intensityValue" for="intensity"></output><input id="intensity" type="range" min="0" max="100" value="0"></div>
       </div>
       <p class="hint">Hold the compare button to see the original.</p>
-      <div class="looks" role="group" aria-label="Filters">
-        <button id="none" aria-pressed="true"><canvas width="112" height="112"></canvas>None</button>
-        <button id="preset" aria-pressed="false"><canvas width="112" height="112"></canvas>Christmas Glow</button>
-      </div>
+      <div id="looks" class="looks" role="group" aria-label="Filters"></div>
     </section>
   </footer>
 </main>
@@ -119,6 +116,6 @@
 <div id="busy" role="status" aria-label="Working" hidden><i></i></div>
 <div id="toast" role="status"></div>
 <input id="file" type="file" accept="image/*" hidden>
-<script type="module" src="js/app.js?v=6"></script>
+<script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>
